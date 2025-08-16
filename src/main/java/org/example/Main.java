@@ -7,14 +7,15 @@ import entity.Node;
 
 public class Main {
 
-    public static Graph buildGraph() {
+
+    public static Graph buildDisconnectedGraph() {
         Graph graph = new Graph();
 
         // Nodes
         Node r = new Node("R");
         Node c = new Node("C");
         Node l = new Node("L");
-        //Node d = new Node("D");
+        Node d = new Node("D");
         Node jh = new Node("JH");
         Node e = new Node("E");
         Node j = new Node("J");
@@ -22,14 +23,91 @@ public class Main {
         // Relate nodes
         graph.addNode(r, List.of(c));
         graph.addNode(c, List.of(r, l));
-        graph.addNode(l, List.of(c)); //, d
-
-        // graph.addNode(d, List.of(l, jh, e));
-        graph.addNode(jh, List.of(e, j)); //, d
-        graph.addNode(e, List.of(jh, j)); // , d
+        graph.addNode(l, List.of(c, d));
+        graph.addNode(d, List.of(l, jh, e));
+        graph.addNode(jh, List.of(e, j, d));
+        graph.addNode(e, List.of(jh, j, d));
         graph.addNode(j, List.of(e, jh));
 
         return graph;
+    }
+
+    public static Graph buildGraph() {
+        Graph graph = new Graph();
+
+        // Nodes
+        Node r = new Node("R");
+        Node c = new Node("C");
+        Node l = new Node("L");
+        Node jh = new Node("JH");
+        Node e = new Node("E");
+        Node j = new Node("J");
+
+        // Relate nodes
+        graph.addNode(r, List.of(c));
+        graph.addNode(c, List.of(r, l));
+        graph.addNode(l, List.of(c));
+        graph.addNode(jh, List.of(e, j));
+        graph.addNode(e, List.of(jh, j));
+        graph.addNode(j, List.of(e, jh));
+
+        return graph;
+    }
+
+    public static List<Node> findPathThroughSelected(Graph graph, Set<Node> extremes, Set<Node> selectedNodes) {
+        if (extremes.size() < 2) return new ArrayList<>(extremes);
+
+        Iterator<Node> it = extremes.iterator();
+        Node start = it.next();
+        Node end = it.next();
+
+        List<Node> path = bfsShortestPath(graph, start, end);
+
+        for (Node sel : selectedNodes) {
+            assert path != null;
+            if (!path.contains(sel)) {
+                List<Node> extraPath1 = bfsShortestPath(graph, start, sel);
+                List<Node> extraPath2 = bfsShortestPath(graph, sel, end);
+
+                if (extraPath1 != null && extraPath2 != null) {
+                    List<Node> combined = new ArrayList<>(extraPath1);
+                    combined.addAll(extraPath2.subList(1, extraPath2.size()));
+                    path = combined;
+                }
+            }
+        }
+
+        return path;
+    }
+
+
+    public static List<Node> bfsShortestPath(Graph graph, Node start, Node end) {
+        Map<Node, Node> parent = new HashMap<>();
+        Queue<Node> queue = new LinkedList<>();
+        Set<Node> visited = new HashSet<>();
+
+        queue.add(start);
+        visited.add(start);
+        parent.put(start, null);
+
+        while (!queue.isEmpty()) {
+            Node curr = queue.poll();
+            if (curr.equals(end)) {
+                List<Node> path = new LinkedList<>();
+                for (Node at = end; at != null; at = parent.get(at)) {
+                    path.add(0, at);
+                }
+                return path;
+            }
+            for (Node neigh : graph.getAdjacencyList().getOrDefault(curr, List.of())) {
+                if (!visited.contains(neigh)) {
+                    visited.add(neigh);
+                    parent.put(neigh, curr);
+                    queue.add(neigh);
+                }
+            }
+        }
+        return null;
     }
 
 
@@ -112,7 +190,7 @@ public class Main {
 
 
     public static void main(String[] args) {
-        Graph graph = buildGraph();
+        Graph graph = buildDisconnectedGraph();
 
         Node r = graph.getNodeByName("R");
         Node l = graph.getNodeByName("L");
@@ -122,7 +200,11 @@ public class Main {
         Set<Node> selected = Set.of(r,l,e, jh);
 
         List<Set<Node>> extremesByComponent = findFarthestExtremesByComponent(graph, selected);
-        System.out.println("Extremos por componente: " + extremesByComponent);
+
+        for (Set<Node> extremes : extremesByComponent) {
+            List<Node> pathComponent = findPathThroughSelected(graph, extremes, selected);
+            pathComponent.forEach(node -> System.out.print(node.getName() + " "));
+        }
     }
 
 }
